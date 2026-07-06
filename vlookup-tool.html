@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VLookup Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --bg:#f7f6f3;--surface:#fff;--surface2:#f0ede8;--border:#e2ddd7;--border2:#ccc7bf;
+    --text:#1a1916;--text2:#6b6760;--text3:#9b9891;
+    --accent:#2d5be3;--accent-bg:#eef2fd;--accent-text:#1a3fa8;
+    --success:#1a7a4a;--success-bg:#eaf5ef;--warn:#9a5a00;
+    --radius:10px;--radius-sm:6px;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+  }
+  @media(prefers-color-scheme:dark){:root{
+    --bg:#18181b;--surface:#27272a;--surface2:#3f3f46;--border:#3f3f46;--border2:#52525b;
+    --text:#fafaf9;--text2:#a1a1aa;--text3:#71717a;
+    --accent:#6b8fef;--accent-bg:#1e2d5c;--accent-text:#93b0f8;
+    --success:#4ade80;--success-bg:#052e16;--warn:#fbbf24;
+  }}
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;line-height:1.6}
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;gap:1rem;height:56px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--text);text-decoration:none}
+  .logo-icon{width:28px;height:28px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center}
+  .logo-icon svg{width:16px;height:16px;fill:none;stroke:white;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .header-tag{margin-left:auto;font-size:12px;color:var(--text3)}
+  main{max-width:900px;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+  h1{font-size:26px;font-weight:700;letter-spacing:-.03em;margin-bottom:4px}
+  .sub{color:var(--text2);font-size:14px;margin-bottom:2rem}
+  .step{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-bottom:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem}
+  @media(max-width:600px){.grid2{grid-template-columns:1fr}}
+  .zone{border:1.5px dashed var(--border2);border-radius:var(--radius);background:var(--surface);padding:1.5rem 1rem;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;position:relative}
+  .zone:hover,.zone.over{border-color:var(--accent);background:var(--accent-bg)}
+  .zone.loaded{border-style:solid;border-color:var(--border2)}
+  .zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .drop-icon{font-size:28px;margin-bottom:6px}
+  .drop-title{font-size:13px;font-weight:600}
+  .drop-hint{font-size:12px;color:var(--text3);margin-top:2px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;background:var(--success-bg);color:var(--success);padding:3px 10px;border-radius:20px;margin-bottom:6px}
+  .prev-wrap{overflow:auto;max-height:110px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-top:8px}
+  table.prev{width:100%;font-size:11px;border-collapse:collapse;white-space:nowrap}
+  table.prev th{background:var(--surface2);padding:4px 8px;text-align:left;font-weight:600;border-bottom:1px solid var(--border);color:var(--text2)}
+  table.prev td{padding:3px 8px;border-bottom:1px solid var(--border);color:var(--text2)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem}
+  .card-title{font-size:14px;font-weight:600;margin-bottom:1rem}
+  .match-row{display:grid;grid-template-columns:1fr 32px 1fr;gap:12px;align-items:end;margin-bottom:1rem}
+  @media(max-width:600px){.match-row{grid-template-columns:1fr}.eq{display:none}}
+  .eq{text-align:center;font-size:20px;color:var(--text3);padding-bottom:8px}
+  .fl{display:block;font-size:12px;color:var(--text2);margin-bottom:4px;font-weight:500}
+  select{width:100%;padding:7px 10px;font-size:13px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);outline:none;font-family:var(--sans)}
+  select:focus{border-color:var(--accent)}
+  .div{height:1px;background:var(--border);margin:1rem 0}
+  .pills{display:flex;flex-wrap:wrap;gap:6px}
+  .pill{display:flex;align-items:center;gap:5px;font-size:12px;padding:4px 10px;border:1px solid var(--border2);border-radius:20px;cursor:pointer;background:var(--surface2);color:var(--text2);user-select:none}
+  .pill input{display:none}
+  .pill.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent-text)}
+  .pchk{width:12px;height:12px;border:1.5px solid currentColor;border-radius:3px;display:inline-block;position:relative;flex-shrink:0}
+  .pill.on .pchk::after{content:'';position:absolute;left:2px;top:0;width:5px;height:8px;border:1.5px solid currentColor;border-top:none;border-left:none;transform:rotate(40deg)}
+  .hpicker{display:flex;gap:8px;align-items:center;margin-top:1rem;flex-wrap:wrap}
+  .hpicker-lbl{font-size:12px;color:var(--text2);font-weight:500}
+  .swatch{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2.5px solid transparent;transition:transform .1s,border-color .1s}
+  .swatch:hover{transform:scale(1.12)}
+  .swatch.on{border-color:var(--text);transform:scale(1.1)}
+  .opts{display:flex;flex-wrap:wrap;gap:1.25rem;margin-top:1rem}
+  .cbw{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text2);cursor:pointer;user-select:none}
+  .cbw input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+  .run{width:100%;margin-top:1.25rem;padding:11px;font-size:14px;font-weight:600;background:var(--accent);color:white;border:none;border-radius:var(--radius-sm);cursor:pointer;transition:opacity .15s}
+  .run:hover{opacity:.88}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1rem}
+  @media(max-width:500px){.stats{grid-template-columns:1fr 1fr}}
+  .sc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px}
+  .sn{font-size:22px;font-weight:700;letter-spacing:-.03em}
+  .sl{font-size:11px;color:var(--text3);margin-top:2px;font-weight:500}
+  .sn.g{color:var(--success)}.sn.a{color:var(--warn)}
+  .res-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+  .res-hdr{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .res-title{font-size:13px;font-weight:600}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .dl{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:12px;font-weight:600;background:var(--accent);color:white;border:none;border-radius:var(--radius-sm);cursor:pointer;transition:opacity .15s;white-space:nowrap}
+  .dl:hover{opacity:.85}
+  .dl:disabled{opacity:.4;cursor:default}
+  .dl.sec{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+  .dl svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .res-scroll{overflow:auto;max-height:340px}
+  table.res{width:100%;font-size:12px;border-collapse:collapse;white-space:nowrap}
+  table.res th{background:var(--surface2);padding:6px 12px;text-align:left;font-weight:600;border-bottom:1px solid var(--border);color:var(--text2);position:sticky;top:0;z-index:1;font-size:11px}
+  table.res th.nc{background:var(--accent-bg);color:var(--accent-text)}
+  table.res td{padding:5px 12px;border-bottom:1px solid var(--border);color:var(--text2)}
+  table.res td.nc{background:var(--accent-bg);color:var(--accent-text)}
+  table.res tr:last-child td{border-bottom:none}
+  .legend{display:flex;align-items:center;gap:16px;padding:8px 16px;border-top:1px solid var(--border);flex-wrap:wrap}
+  .li{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3)}
+  .ld{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+  .notice{font-size:12px;color:var(--text3);background:var(--surface2);border-radius:var(--radius-sm);padding:8px 12px;margin-top:8px}
+  .acts{display:flex;gap:8px;margin-top:1rem}
+  .reset{padding:8px 16px;font-size:13px;font-weight:500;background:var(--surface);color:var(--text2);border:1px solid var(--border2);border-radius:var(--radius-sm);cursor:pointer}
+  .reset:hover{background:var(--surface2)}
+  .hidden{display:none!important}
+  #hint{font-size:12px;color:var(--success);margin-bottom:.75rem;display:none}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="#">
+    <div class="logo-icon"><svg viewBox="0 0 16 16"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="12" y1="9" x2="12" y2="15"/></svg></div>
+    VLookup Tool
+  </a>
+  <span class="header-tag">Runs in your browser — nothing is uploaded</span>
+</header>
+
+<main>
+  <h1>Merge two spreadsheets</h1>
+  <p class="sub">Match rows across two files. Matched rows are highlighted in the downloaded Excel file.</p>
+
+  <div class="step">Step 1 — Upload files</div>
+  <div class="grid2">
+    <div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:6px">Main file <span style="font-size:11px;background:var(--surface2);padding:2px 7px;border-radius:20px;color:var(--text3);margin-left:4px">you'll get this back</span></p>
+      <div class="zone" id="za"><input type="file" id="fa" accept=".csv,.xlsx,.xls" onchange="loadFile(this,'a')"><div class="drop-icon">📄</div><div class="drop-title">Drop or click to browse</div><div class="drop-hint">CSV or Excel</div></div>
+      <div id="pra"></div>
+    </div>
+    <div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:6px">Lookup file <span style="font-size:11px;background:var(--surface2);padding:2px 7px;border-radius:20px;color:var(--text3);margin-left:4px">match source</span></p>
+      <div class="zone" id="zb"><input type="file" id="fb" accept=".csv,.xlsx,.xls" onchange="loadFile(this,'b')"><div class="drop-icon">📊</div><div class="drop-title">Drop or click to browse</div><div class="drop-hint">CSV or Excel</div></div>
+      <div id="prb"></div>
+    </div>
+  </div>
+
+  <div id="cfg" class="hidden">
+    <div class="step">Step 2 — Configure the match</div>
+    <div class="card">
+      <div class="card-title">Match columns</div>
+      <div class="match-row">
+        <div><label class="fl" for="ka">Key column in main file</label><select id="ka" onchange="buildPills()"></select></div>
+        <div class="eq">=</div>
+        <div><label class="fl" for="kb">Key column in lookup file</label><select id="kb" onchange="buildPills()"></select></div>
+      </div>
+      <div id="hint">✓ Auto-matched on a common column — adjust if needed</div>
+      <div class="div"></div>
+      <p style="font-size:12px;color:var(--text2);font-weight:500;margin-bottom:8px">Columns to bring in from lookup file</p>
+      <div class="pills" id="cpick"></div>
+      <div class="div"></div>
+      <div class="hpicker">
+        <span class="hpicker-lbl">Highlight color:</span>
+        <div class="swatch on" data-c="FFD966" style="background:#FFD966" title="Yellow"></div>
+        <div class="swatch" data-c="C6EFCE" style="background:#C6EFCE" title="Green"></div>
+        <div class="swatch" data-c="BDD7EE" style="background:#BDD7EE" title="Blue"></div>
+        <div class="swatch" data-c="FCE4D6" style="background:#FCE4D6" title="Orange"></div>
+        <div class="swatch" data-c="F4CCFF" style="background:#F4CCFF" title="Purple"></div>
+        <div class="swatch" data-c="D9D9D9" style="background:#D9D9D9" title="Grey"></div>
+      </div>
+      <div class="opts">
+        <label class="cbw"><input type="checkbox" id="ci" checked>Case-insensitive matching</label>
+        <label class="cbw"><input type="checkbox" id="ku" checked>Keep unmatched rows</label>
+        <label class="cbw"><input type="checkbox" id="bm">Bold matched rows</label>
+      </div>
+      <button class="run" onclick="runMerge()">Run VLookup →</button>
+    </div>
+  </div>
+
+  <div id="res" class="hidden">
+    <div class="step">Step 3 — Review &amp; download</div>
+    <div class="stats" id="stats"></div>
+    <div class="res-card">
+      <div class="res-hdr">
+        <span class="res-title" id="rtitle">Result</span>
+        <div class="btns">
+          <button class="dl" id="xlBtn" onclick="dlXLSX()">
+            <svg viewBox="0 0 16 16"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 11v1a2 2 0 002 2h8a2 2 0 002-2v-1"/></svg>
+            Download highlighted Excel
+          </button>
+          <button class="dl sec" onclick="dlCSV()">
+            <svg viewBox="0 0 16 16"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 11v1a2 2 0 002 2h8a2 2 0 002-2v-1"/></svg>
+            CSV
+          </button>
+        </div>
+      </div>
+      <div class="res-scroll" id="rtable"></div>
+      <div class="legend" id="leg"></div>
+    </div>
+    <p class="notice">Preview shows first 200 rows. The downloaded file contains all rows with highlights applied.</p>
+    <div class="acts"><button class="reset" onclick="resetAll()">↺ Start over</button></div>
+  </div>
+</main>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+var dA = null, dB = null, merged = null, allHeaders = null, addedCols = [];
+var hlColor = 'FFD966';
+
+document.querySelectorAll('.swatch').forEach(function(s) {
+  s.addEventListener('click', function() {
+    document.querySelectorAll('.swatch').forEach(function(x) { x.classList.remove('on'); });
+    s.classList.add('on');
+    hlColor = s.dataset.c;
+  });
+});
+
+// ── Parsing ──────────────────────────────────────────────────────────────────
+function parseCSV(txt) {
+  var lines = txt.trim().split(/\r?\n/);
+  var hdrs = csvLine(lines[0]);
+  var rows = [];
+  for (var i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    var v = csvLine(lines[i]);
+    var o = {};
+    hdrs.forEach(function(h, j) { o[h] = v[j] !== undefined ? v[j] : ''; });
+    rows.push(o);
+  }
+  return { headers: hdrs, rows: rows };
+}
+function csvLine(l) {
+  var r = [], c = '', q = false;
+  for (var i = 0; i < l.length; i++) {
+    if (l[i] === '"') { q = !q; }
+    else if (l[i] === ',' && !q) { r.push(c.trim()); c = ''; }
+    else c += l[i];
+  }
+  r.push(c.trim());
+  return r;
+}
+function parseXLSX(ab) {
+  var wb = XLSX.read(ab, { type: 'arraybuffer' });
+  var ws = wb.Sheets[wb.SheetNames[0]];
+  var arr = XLSX.utils.sheet_to_json(ws, { defval: '' });
+  return { headers: arr.length ? Object.keys(arr[0]) : [], rows: arr };
+}
+
+// ── Load files ───────────────────────────────────────────────────────────────
+function loadFile(inp, side) {
+  var f = inp.files[0]; if (!f) return;
+  var r = new FileReader();
+  var isX = /\.xlsx?$/i.test(f.name);
+  r.onload = function(e) {
+    var p = isX ? parseXLSX(e.target.result) : parseCSV(e.target.result);
+    var obj = { headers: p.headers, rows: p.rows, name: f.name };
+    if (side === 'a') dA = obj; else dB = obj;
+    renderZone(side, p, f.name);
+    renderPreview(side, p);
+    if (dA && dB) showCfg();
+  };
+  if (isX) r.readAsArrayBuffer(f); else r.readAsText(f);
+}
+function renderZone(side, d, name) {
+  var z = document.getElementById('z' + side);
+  z.classList.add('loaded');
+  z.innerHTML = '<input type="file" id="f' + side + '" accept=".csv,.xlsx,.xls" onchange="loadFile(this,\'' + side + '\')">' +
+    '<div class="badge">✓ ' + name + '</div>' +
+    '<div class="drop-hint">' + d.rows.length.toLocaleString() + ' rows · ' + d.headers.length + ' cols</div>' +
+    '<div style="font-size:11px;color:var(--text3);margin-top:3px">Click to replace</div>';
+}
+function renderPreview(side, d) {
+  var el = document.getElementById('pr' + side);
+  var wrap = document.createElement('div'); wrap.className = 'prev-wrap';
+  var t = document.createElement('table'); t.className = 'prev';
+  var thead = document.createElement('thead'); var hr = document.createElement('tr');
+  var show = d.headers.slice(0, 8);
+  show.forEach(function(h) { var th = document.createElement('th'); th.textContent = h; hr.appendChild(th); });
+  if (d.headers.length > 8) { var th = document.createElement('th'); th.textContent = '+' + (d.headers.length - 8); th.style.color = 'var(--text3)'; hr.appendChild(th); }
+  thead.appendChild(hr); t.appendChild(thead);
+  var tb = document.createElement('tbody');
+  d.rows.slice(0, 3).forEach(function(row) {
+    var tr = document.createElement('tr');
+    show.forEach(function(h) { var td = document.createElement('td'); td.textContent = row[h] != null ? row[h] : ''; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); wrap.appendChild(t); el.innerHTML = ''; el.appendChild(wrap);
+}
+
+// ── Config ───────────────────────────────────────────────────────────────────
+function showCfg() {
+  document.getElementById('cfg').classList.remove('hidden');
+  fillSel('ka', dA.headers); fillSel('kb', dB.headers);
+  var hit = autoGuess();
+  document.getElementById('hint').style.display = hit ? 'block' : 'none';
+  buildPills();
+}
+function fillSel(id, hdrs) {
+  var s = document.getElementById(id); s.innerHTML = '';
+  hdrs.forEach(function(h) { var o = document.createElement('option'); o.value = h; o.textContent = h; s.appendChild(o); });
+}
+function autoGuess() {
+  var n = function(s) { return s.toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  for (var i = 0; i < dA.headers.length; i++)
+    for (var j = 0; j < dB.headers.length; j++)
+      if (n(dA.headers[i]) === n(dB.headers[j])) {
+        document.getElementById('ka').value = dA.headers[i];
+        document.getElementById('kb').value = dB.headers[j];
+        return true;
+      }
+  return false;
+}
+function buildPills() {
+  var kb = document.getElementById('kb').value;
+  var pick = document.getElementById('cpick'); pick.innerHTML = '';
+  dB.headers.forEach(function(h) {
+    if (h === kb) return;
+    var lbl = document.createElement('label'); lbl.className = 'pill on';
+    lbl.innerHTML = '<input type="checkbox" value="' + h + '" checked><span class="pchk"></span>' + h;
+    lbl.querySelector('input').addEventListener('change', function() { lbl.classList.toggle('on', this.checked); });
+    pick.appendChild(lbl);
+  });
+}
+
+// ── Run merge ────────────────────────────────────────────────────────────────
+function runMerge() {
+  var ka = document.getElementById('ka').value;
+  var kb = document.getElementById('kb').value;
+  var ci = document.getElementById('ci').checked;
+  var ku = document.getElementById('ku').checked;
+  var cols = Array.from(document.querySelectorAll('#cpick input:checked')).map(function(c) { return c.value; });
+
+  var norm = function(s) { return ci ? String(s != null ? s : '').toLowerCase().trim() : String(s != null ? s : '').trim(); };
+  var lmap = new Map();
+  dB.rows.forEach(function(r) { var k = norm(r[kb]); if (!lmap.has(k)) lmap.set(k, r); });
+
+  var out = [], hitCount = 0, missCount = 0;
+  dA.rows.forEach(function(r) {
+    var k = norm(r[ka]);
+    var match = lmap.get(k);
+    if (match) {
+      var row = Object.assign({}, r);
+      cols.forEach(function(c) { row['[+] ' + c] = match[c] != null ? match[c] : ''; });
+      out.push({ row: row, hit: true }); hitCount++;
+    } else if (ku) {
+      var row = Object.assign({}, r);
+      cols.forEach(function(c) { row['[+] ' + c] = ''; });
+      out.push({ row: row, hit: false }); missCount++;
+    } else { missCount++; }
+  });
+
+  allHeaders = dA.headers.concat(cols.map(function(c) { return '[+] ' + c; }));
+  addedCols = cols.map(function(c) { return '[+] ' + c; });
+  merged = out;
+
+  var pct = dA.rows.length ? Math.round(hitCount / dA.rows.length * 100) : 0;
+  document.getElementById('stats').innerHTML =
+    '<div class="sc"><div class="sn">' + dA.rows.length.toLocaleString() + '</div><div class="sl">Total rows</div></div>' +
+    '<div class="sc"><div class="sn g">' + hitCount.toLocaleString() + '</div><div class="sl">Matched &amp; highlighted</div></div>' +
+    '<div class="sc"><div class="sn a">' + missCount.toLocaleString() + '</div><div class="sl">No match</div></div>' +
+    '<div class="sc"><div class="sn">' + pct + '%</div><div class="sl">Match rate</div></div>';
+
+  document.getElementById('rtitle').textContent = 'Result — ' + out.length.toLocaleString() + ' rows';
+  renderTable(); renderLegend();
+  document.getElementById('res').classList.remove('hidden');
+  document.getElementById('res').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderTable() {
+  var wrap = document.getElementById('rtable');
+  var t = document.createElement('table'); t.className = 'res';
+  var thead = document.createElement('thead'); var hr = document.createElement('tr');
+  allHeaders.forEach(function(h) {
+    var th = document.createElement('th'); th.textContent = h;
+    if (addedCols.indexOf(h) >= 0) th.className = 'nc';
+    hr.appendChild(th);
+  });
+  thead.appendChild(hr); t.appendChild(thead);
+  var tb = document.createElement('tbody');
+  var cap = Math.min(merged.length, 200);
+  for (var i = 0; i < cap; i++) {
+    var row = merged[i].row, hit = merged[i].hit;
+    var tr = document.createElement('tr');
+    if (hit) { tr.style.background = '#' + hlColor; if (document.getElementById('bm').checked) tr.style.fontWeight = '600'; }
+    allHeaders.forEach(function(h) {
+      var td = document.createElement('td');
+      td.textContent = row[h] != null ? row[h] : '';
+      if (addedCols.indexOf(h) >= 0 && !hit) td.className = 'nc';
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  }
+  if (merged.length > 200) {
+    var tr = document.createElement('tr'); var td = document.createElement('td');
+    td.colSpan = allHeaders.length; td.style.cssText = 'text-align:center;color:var(--text3);font-size:12px;padding:8px';
+    td.textContent = 'Showing 200 of ' + merged.length.toLocaleString() + ' rows — download for all';
+    tr.appendChild(td); tb.appendChild(tr);
+  }
+  t.appendChild(tb); wrap.innerHTML = ''; wrap.appendChild(t);
+}
+function renderLegend() {
+  document.getElementById('leg').innerHTML =
+    '<div class="li"><div class="ld" style="background:#' + hlColor + ';border:1px solid #ccc"></div>Matched (highlighted in Excel)</div>' +
+    '<div class="li"><div class="ld" style="background:var(--accent-bg);border:1px solid var(--accent)"></div>Column added from lookup</div>';
+}
+
+// ── XLSX download via JSZip ───────────────────────────────────────────────────
+function dlXLSX() {
+  if (!merged || !JSZip) { alert('Not ready — run the merge first.'); return; }
+  var btn = document.getElementById('xlBtn');
+  btn.disabled = true; btn.textContent = 'Building…';
+
+  // Small delay so UI updates before heavy work
+  setTimeout(function() {
+    try {
+      buildXLSX();
+    } catch(e) {
+      console.error(e);
+      alert('Error building Excel file: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<svg viewBox="0 0 16 16"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 11v1a2 2 0 002 2h8a2 2 0 002-2v-1"/></svg> Download highlighted Excel';
+    }
+  }, 30);
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function colLetter(n) {
+  var s = '';
+  n++;
+  while (n > 0) {
+    n--;
+    s = String.fromCharCode(65 + (n % 26)) + s;
+    n = Math.floor(n / 26);
+  }
+  return s;
+}
+
+function cellRef(row, col) {
+  return colLetter(col) + (row + 1);
+}
+
+function buildXLSX() {
+  var boldMatch = document.getElementById('bm').checked;
+  var hlARGB = 'FF' + hlColor;
+  var newColARGB = 'FFBDD7EE';
+
+  var addedSet = {};
+  addedCols.forEach(function(c) { addedSet[c] = true; });
+
+  // ── styles.xml ─────────────────────────────────────────────────────────────
+  // Font 0: normal, Font 1: bold (header), Font 2: matched row font
+  var matchFont = boldMatch ? '<b/>' : '';
+  var stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="3">' +
+      '<font><sz val="11"/><name val="Calibri"/></font>' +
+      '<font><b/><sz val="11"/><name val="Calibri"/></font>' +
+      '<font>' + matchFont + '<sz val="11"/><name val="Calibri"/></font>' +
+    '</fonts>' +
+    '<fills count="5">' +
+      '<fill><patternFill patternType="none"/></fill>' +
+      '<fill><patternFill patternType="gray125"/></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="' + hlARGB + '"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="' + newColARGB + '"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="' + hlARGB + '"/></patternFill></fill>' +
+    '</fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="6">' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +                                          // 0: default
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +                            // 1: header bold
+      '<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +              // 2: header bold + newcol bg
+      '<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +              // 3: matched row
+      '<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>' +                            // 4: unmatched newcol
+      '<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +              // 5: matched + newcol
+    '</cellXfs>' +
+    '</styleSheet>';
+
+  // ── sheet1.xml ─────────────────────────────────────────────────────────────
+  var rowsXml = [];
+
+  // Header row
+  var hCells = allHeaders.map(function(h, ci) {
+    var s = addedSet[h] ? 2 : 1;
+    return '<c r="' + cellRef(0, ci) + '" t="inlineStr" s="' + s + '"><is><t>' + esc(h) + '</t></is></c>';
+  });
+  rowsXml.push('<row r="1">' + hCells.join('') + '</row>');
+
+  // Data rows
+  merged.forEach(function(item, ri) {
+    var row = item.row, hit = item.hit;
+    var cells = allHeaders.map(function(h, ci) {
+      var val = row[h] != null ? row[h] : '';
+      var isAdded = !!addedSet[h];
+      var s = 0;
+      if (hit && isAdded) s = 5;
+      else if (hit) s = 3;
+      else if (isAdded) s = 4;
+      var num = Number(val);
+      var ref = cellRef(ri + 1, ci);
+      if (val !== '' && !isNaN(num) && val !== true && val !== false) {
+        return '<c r="' + ref + '" s="' + s + '"><v>' + num + '</v></c>';
+      }
+      return '<c r="' + ref + '" t="inlineStr" s="' + s + '"><is><t>' + esc(val) + '</t></is></c>';
+    });
+    rowsXml.push('<row r="' + (ri + 2) + '">' + cells.join('') + '</row>');
+  });
+
+  var lastCol = colLetter(allHeaders.length - 1);
+  var colsXml = allHeaders.map(function(h, i) {
+    var w = Math.min(Math.max(h.length + 4, 10), 40);
+    return '<col min="' + (i+1) + '" max="' + (i+1) + '" width="' + w + '" customWidth="1"/>';
+  }).join('');
+
+  var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetViews><sheetView workbookViewId="0">' +
+      '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
+    '</sheetView></sheetViews>' +
+    '<cols>' + colsXml + '</cols>' +
+    '<sheetData>' + rowsXml.join('') + '</sheetData>' +
+    '<autoFilter ref="A1:' + lastCol + '1"/>' +
+    '</worksheet>';
+
+  // ── workbook.xml ───────────────────────────────────────────────────────────
+  var wbXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheets><sheet name="VLookup Result" sheetId="1" r:id="rId1"/></sheets>' +
+    '</workbook>';
+
+  var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+
+  var topRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+
+  // ── Zip with JSZip ─────────────────────────────────────────────────────────
+  var zip = new JSZip();
+  zip.file('[Content_Types].xml', ct);
+  zip.file('_rels/.rels', topRels);
+  zip.file('xl/workbook.xml', wbXml);
+  zip.file('xl/_rels/workbook.xml.rels', wbRels);
+  zip.file('xl/worksheets/sheet1.xml', sheetXml);
+  zip.file('xl/styles.xml', stylesXml);
+
+  var filename = (dA.name || 'file').replace(/\.[^.]+$/, '') + '_vlookup.xlsx';
+
+  zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    .then(function(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
+    });
+}
+
+// ── CSV download ─────────────────────────────────────────────────────────────
+function dlCSV() {
+  if (!merged) return;
+  var rows = [allHeaders.map(function(h) { return '"' + String(h).replace(/"/g, '""') + '"'; }).join(',')];
+  merged.forEach(function(item) {
+    rows.push(allHeaders.map(function(h) {
+      var v = String(item.row[h] != null ? item.row[h] : '');
+      return (v.indexOf(',') >= 0 || v.indexOf('"') >= 0 || v.indexOf('\n') >= 0) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    }).join(','));
+  });
+  var blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vlookup_result.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────────
+function resetAll() {
+  dA = dB = merged = allHeaders = null; addedCols = [];
+  ['a','b'].forEach(function(s) {
+    var z = document.getElementById('z' + s); z.classList.remove('loaded');
+    z.innerHTML = '<input type="file" id="f' + s + '" accept=".csv,.xlsx,.xls" onchange="loadFile(this,\'' + s + '\')">' +
+      '<div class="drop-icon">' + (s === 'a' ? '📄' : '📊') + '</div>' +
+      '<div class="drop-title">Drop or click to browse</div><div class="drop-hint">CSV or Excel</div>';
+    document.getElementById('pr' + s).innerHTML = '';
+  });
+  document.getElementById('cfg').classList.add('hidden');
+  document.getElementById('res').classList.add('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── Drag and drop ────────────────────────────────────────────────────────────
+['za','zb'].forEach(function(id) {
+  var z = document.getElementById(id);
+  z.addEventListener('dragover', function(e) { e.preventDefault(); z.classList.add('over'); });
+  z.addEventListener('dragleave', function() { z.classList.remove('over'); });
+  z.addEventListener('drop', function(e) {
+    e.preventDefault(); z.classList.remove('over');
+    var f = e.dataTransfer.files[0]; if (!f) return;
+    var side = id[1];
+    var inp = document.getElementById('f' + side);
+    try { var dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; } catch(e) {}
+    loadFile(inp, side);
+  });
+});
+</script>
+</body>
+</html>
